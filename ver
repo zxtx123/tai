@@ -1,0 +1,6 @@
+{
+  "buildCommand": "pnpm next build",
+  "devCommand": "pnpm next dev",
+  "installCommand": "pnpm install --prefer-frozen-lockfile",
+  "framework": "nextjs"
+}
