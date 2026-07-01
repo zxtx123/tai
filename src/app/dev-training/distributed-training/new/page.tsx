@@ -28,6 +28,7 @@ interface ImageItem {
 }
 
 type ImageTabType = "official" | "project" | "my" | "custom";
+type TrainingMode = "regular" | "autoresearch";
 
 // 镜像标签页
 const imageTabs = [
@@ -71,12 +72,8 @@ const officialImages: ImageItem[] = [
 
 export default function NewDistributedTrainingPage() {
   const [showAdvanced, setShowAdvanced] = useState(true);
-  const [trainingMode, setTrainingMode] = useState<"regular" | "concurrent" | "autoresearch">("regular");
+  const [trainingMode, setTrainingMode] = useState<TrainingMode>("regular");
   const [taskName, setTaskName] = useState("");
-  const [selectedModel, setSelectedModel] = useState("");
-  const [modelPath, setModelPath] = useState("");
-  const [serverAddr, setServerAddr] = useState("");
-  const [loraPoolCount, setLoraPoolCount] = useState("");
   const [showInputAdvanced, setShowInputAdvanced] = useState(false);
   const [yamlConfig, setYamlConfig] = useState(`# 训练任务配置
 training:
@@ -112,7 +109,14 @@ data:
   ]);
   const [taskType, setTaskType] = useState<"pytorch" | "ray">("pytorch");
   const [autoModel, setAutoModel] = useState("");
-  const [apiKey, setApiKey] = useState("");
+  const [autoApiKey, setAutoApiKey] = useState("");
+  const [researchGoal, setResearchGoal] = useState("");
+  const [evaluationMetric, setEvaluationMetric] = useState("val_bpb");
+  const [trainDataPath, setTrainDataPath] = useState("/data/train");
+  const [validationDataPath, setValidationDataPath] = useState("/data/val");
+  const [experimentDuration, setExperimentDuration] = useState(5);
+  const [maxExperimentRounds, setMaxExperimentRounds] = useState(100);
+  const [outputDir, setOutputDir] = useState("/output/autoresearch");
   const [trainScript, setTrainScript] = useState<File | null>(null);
   const [priority, setPriority] = useState("P3");
   const [resourceType, setResourceType] = useState("AI算力池");
@@ -137,6 +141,10 @@ data:
   const [selectedSpec, setSelectedSpec] = useState("V100-32G-基础版");
   const [selectedGpuType, setSelectedGpuType] = useState<"physical" | "vgpu">("physical");
   const [selectedSpecRow, setSelectedSpecRow] = useState(0);
+
+  const changeTrainingMode = (mode: TrainingMode) => {
+    setTrainingMode(mode);
+  };
 
   // 集群选项
   const clusterOptions = [
@@ -305,7 +313,7 @@ data:
                         name="trainingMode"
                         value="regular"
                         checked={trainingMode === "regular"}
-                        onChange={() => setTrainingMode("regular")}
+                        onChange={() => changeTrainingMode("regular")}
                         className="w-4 h-4 text-blue-600"
                       />
                       <span className="text-sm text-gray-700">常规训练</span>
@@ -314,37 +322,19 @@ data:
                       <input
                         type="radio"
                         name="trainingMode"
-                        value="concurrent"
-                        checked={trainingMode === "concurrent"}
-                        onChange={() => setTrainingMode("concurrent")}
-                        className="w-4 h-4 text-blue-600"
-                      />
-                      <span className="text-sm text-gray-700">并发训练</span>
-                    </label>
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <input
-                        type="radio"
-                        name="trainingMode"
                         value="autoresearch"
                         checked={trainingMode === "autoresearch"}
-                        onChange={() => setTrainingMode("autoresearch")}
+                        onChange={() => changeTrainingMode("autoresearch")}
                         className="w-4 h-4 text-blue-600"
                       />
                       <span className="text-sm text-gray-700">自动训练（AutoResearch）</span>
                     </label>
                   </div>
                 </div>
-                {trainingMode === "concurrent" && (
-                  <div className="ml-24 mt-1">
-                    <span className="text-xs text-blue-500 bg-blue-50 px-2 py-0.5 rounded">
-                      支持多个用户同时对同一个基础模型进行训练
-                    </span>
-                  </div>
-                )}
                 {trainingMode === "autoresearch" && (
                   <div className="ml-24 mt-1">
                     <span className="text-xs text-blue-500 bg-blue-50 px-2 py-0.5 rounded">
-                      Autoresearch使用智能体自主进行模型训练
+                      AutoResearch 使用智能体自动修改训练代码、运行实验并根据指标选择更优方案
                     </span>
                   </div>
                 )}
@@ -460,7 +450,6 @@ data:
                   </div>
 
                   {/* 启动指令 */}
-                  {trainingMode !== "concurrent" && (
                   <div className="flex items-start">
                     <label className="w-24 text-sm text-gray-800 flex-shrink-0 pt-1.5">
                       <span className="text-red-500">*</span>启动指令：
@@ -473,7 +462,6 @@ data:
                       className="flex-1 px-3 py-2 border border-gray-200 rounded text-sm resize-none focus:outline-none focus:border-blue-400"
                     />
                   </div>
-                  )}
 
                   {/* 高级配置 */}
                   <div className="border-t border-gray-200 pt-4">
@@ -706,166 +694,202 @@ data:
 
               {/* 自动训练额外字段 */}
               {trainingMode === "autoresearch" && (
-              <>
-                <div>
-                  <div className="flex items-center">
-                    <label className="w-24 text-sm text-gray-700 flex-shrink-0">
-                      <span className="text-red-500">*</span>选择模型：
-                    </label>
-                    <select
-                      value={autoModel}
-                      onChange={(e) => setAutoModel(e.target.value)}
-                      className="flex-1 h-9 px-3 border border-gray-200 rounded text-sm text-gray-400 focus:outline-none focus:border-blue-400"
-                    >
-                      <option value="">请选择模型</option>
-                      <option value="qwen3">qwen3</option>
-                      <option value="qwen3.5">qwen3.5</option>
-                      <option value="ds_v4">ds_v4</option>
-                      <option value="llama3">llama3</option>
-                    </select>
-                  </div>
-                  <div className="ml-24 mt-1">
-                    <span className="text-xs text-blue-500 bg-blue-50 px-2 py-0.5 rounded">
-                      将使用API市场的模型对任务进行自动训练
-                    </span>
-                  </div>
-                </div>
-                <div>
-                  <div className="flex items-center">
-                    <label className="w-24 text-sm text-gray-700 flex-shrink-0">
-                      <span className="text-red-500">*</span>API密钥：
-                    </label>
-                    <div className="flex-1 flex items-center gap-2">
-                      <input
-                        type="password"
-                        value={apiKey}
-                        onChange={(e) => setApiKey(e.target.value)}
-                        placeholder="请输入API密钥"
-                        className="flex-1 h-9 px-3 border border-gray-200 rounded text-sm focus:outline-none focus:border-blue-400"
-                      />
-                      <Key className="w-4 h-4 text-gray-400 flex-shrink-0" />
+                <div className="space-y-5">
+                  <div className="rounded border border-gray-200 bg-white p-4">
+                    <h3 className="mb-4 text-sm font-semibold text-gray-800">Agent配置</h3>
+                    <div className="space-y-4">
+                      <div>
+                        <div className="flex items-center">
+                          <label className="w-28 text-sm text-gray-700 flex-shrink-0">
+                            <span className="text-red-500">*</span>Agent模型：
+                          </label>
+                          <select
+                            value={autoModel}
+                            onChange={(e) => setAutoModel(e.target.value)}
+                            className="flex-1 h-9 px-3 border border-gray-200 rounded text-sm text-gray-500 focus:outline-none focus:border-blue-400"
+                          >
+                            <option value="">请选择Agent模型</option>
+                            <option value="qwen3">qwen3</option>
+                            <option value="qwen3.5">qwen3.5</option>
+                            <option value="ds_v4">ds_v4</option>
+                            <option value="llama3">llama3</option>
+                          </select>
+                        </div>
+                        <div className="ml-28 mt-1">
+                          <span className="text-xs text-blue-500 bg-blue-50 px-2 py-0.5 rounded">
+                            用于驱动AutoResearch自动修改、运行和评估训练代码，模型源自API市场
+                          </span>
+                        </div>
+                      </div>
+                      <div>
+                        <div className="flex items-center">
+                          <label className="w-28 text-sm text-gray-700 flex-shrink-0">
+                            <span className="text-red-500">*</span>API Key：
+                          </label>
+                          <div className="flex-1 flex items-center gap-2">
+                            <input
+                              type="password"
+                              value={autoApiKey}
+                              onChange={(e) => setAutoApiKey(e.target.value)}
+                              placeholder="请输入API Key"
+                              className="flex-1 h-9 px-3 border border-gray-200 rounded text-sm focus:outline-none focus:border-blue-400"
+                            />
+                            <Key className="w-4 h-4 text-gray-400 flex-shrink-0" />
+                          </div>
+                        </div>
+                        <div className="ml-28 mt-1">
+                          <span className="text-xs text-blue-500 bg-blue-50 px-2 py-0.5 rounded">
+                            用于调用Agent模型，请从API市场获取
+                          </span>
+                        </div>
+                      </div>
                     </div>
                   </div>
-                  <div className="ml-24 mt-1">
-                    <span className="text-xs text-blue-500 bg-blue-50 px-2 py-0.5 rounded">
-                      请输入API市场模型对应的API Key
-                    </span>
-                  </div>
-                </div>
-                <div className="flex items-center">
-                  <label className="w-24 text-sm text-gray-700 flex-shrink-0">
-                    <span className="text-red-500">*</span>训练脚本：
-                  </label>
-                  <div className="flex-1 flex items-center gap-2">
-                    {trainScript ? (
-                      <div className="flex items-center gap-2 flex-1">
-                        <FileText className="w-4 h-4 text-blue-500 flex-shrink-0" />
-                        <span className="text-sm text-gray-700">{trainScript.name}</span>
-                        <button
-                          onClick={() => setTrainScript(null)}
-                          className="text-gray-400 hover:text-gray-600"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ) : (
-                      <label className="flex items-center gap-2 px-4 h-9 bg-blue-50 text-blue-600 text-sm rounded border border-blue-200 hover:bg-blue-100 cursor-pointer">
-                        <Upload className="w-4 h-4" />
-                        上传 train.py
-                        <input
-                          type="file"
-                          accept=".py"
-                          onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            if (file) setTrainScript(file);
-                          }}
-                          className="hidden"
-                        />
-                      </label>
-                    )}
-                  </div>
-                </div>
-              </>
-              )}
 
-              {/* 并发训练额外字段 */}
-              {trainingMode === "concurrent" && (
-              <>
-                <div className="flex items-center">
-                  <label className="w-24 text-sm text-gray-700 flex-shrink-0">选择模型：</label>
-                  <div className="flex items-center gap-2 flex-1">
-                    <select
-                      value={selectedModel}
-                      onChange={(e) => setSelectedModel(e.target.value)}
-                      className="w-40 h-9 px-3 border border-gray-200 rounded text-sm text-gray-400 focus:outline-none focus:border-blue-400"
-                    >
-                      <option value="">请选择模型</option>
-                      <option value="qwen3">qwen3</option>
-                      <option value="qwen3.5">qwen3.5</option>
-                      <option value="ds_v4">ds_v4</option>
-                    </select>
-                    <label className="text-sm text-gray-700 flex-shrink-0 ml-4">模型路径：</label>
-                    <input
-                      type="text"
-                      value={modelPath}
-                      onChange={(e) => setModelPath(e.target.value)}
-                      placeholder="请输入模型路径"
-                      className="flex-1 h-9 px-3 border border-gray-200 rounded text-sm focus:outline-none focus:border-blue-400"
-                    />
-                  </div>
-                </div>
-                <div className="flex items-center">
-                  <label className="w-24 text-sm text-gray-700 flex-shrink-0">server端口：</label>
-                  <input
-                    type="text"
-                    value={serverAddr}
-                    onChange={(e) => setServerAddr(e.target.value)}
-                    placeholder="请输入server端口"
-                    className="flex-1 h-9 px-3 border border-gray-200 rounded text-sm focus:outline-none focus:border-blue-400"
-                  />
-                </div>
-                <div className="flex items-center">
-                  <label className="w-24 text-sm text-gray-700 flex-shrink-0">lora_pool数量：</label>
-                  <input
-                    type="text"
-                    value={loraPoolCount}
-                    onChange={(e) => setLoraPoolCount(e.target.value)}
-                    placeholder="请输入lora_pool数量"
-                    className="flex-1 h-9 px-3 border border-gray-200 rounded text-sm focus:outline-none focus:border-blue-400"
-                  />
-                </div>
-                {/* 高级配置 */}
-                <div className="border-t border-gray-200 pt-4">
-                  <button
-                    onClick={() => setShowInputAdvanced(!showInputAdvanced)}
-                    className="flex items-center gap-2 text-sm text-gray-800 mb-4"
-                  >
-                    {showInputAdvanced ? (
-                      <ChevronDown className="w-4 h-4 text-gray-400" />
-                    ) : (
-                      <ChevronRight className="w-4 h-4 text-gray-400" />
-                    )}
-                    高级配置：
-                  </button>
-
-                  {showInputAdvanced && (
-                    <div className="ml-6">
+                  <div className="rounded border border-gray-200 bg-white p-4">
+                    <h3 className="mb-4 text-sm font-semibold text-gray-800">研究任务</h3>
+                    <div className="space-y-4">
                       <div className="flex items-start">
-                        <label className="w-24 text-sm text-gray-800 flex-shrink-0 pt-1.5">yaml配置：</label>
-                        <div className="flex-1">
-                          <textarea
-                            value={yamlConfig}
-                            onChange={(e) => setYamlConfig(e.target.value)}
-                            rows={20}
-                            className="w-full px-4 py-3 border border-gray-200 rounded text-sm font-mono bg-gray-50 text-gray-800 resize-none focus:outline-none focus:border-blue-400"
-                            spellCheck={false}
+                        <label className="w-28 text-sm text-gray-700 flex-shrink-0 pt-1.5">
+                          <span className="text-red-500">*</span>研究目标：
+                        </label>
+                        <textarea
+                          value={researchGoal}
+                          onChange={(e) => setResearchGoal(e.target.value)}
+                          placeholder="请输入AutoResearch需要优化的目标、允许尝试的方向和约束条件"
+                          rows={4}
+                          className="flex-1 px-3 py-2 border border-gray-200 rounded text-sm focus:outline-none focus:border-blue-400 resize-none"
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="flex items-center">
+                          <label className="w-28 text-sm text-gray-700 flex-shrink-0">
+                            <span className="text-red-500">*</span>评估指标：
+                          </label>
+                          <select
+                            value={evaluationMetric}
+                            onChange={(e) => setEvaluationMetric(e.target.value)}
+                            className="flex-1 h-9 px-3 border border-gray-200 rounded text-sm text-gray-500 focus:outline-none focus:border-blue-400"
+                          >
+                            <option value="val_bpb">val_bpb</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="rounded border border-gray-200 bg-white p-4">
+                    <h3 className="mb-4 text-sm font-semibold text-gray-800">代码与数据</h3>
+                    <div className="space-y-4">
+                      <div className="flex items-center">
+                        <label className="w-28 text-sm text-gray-700 flex-shrink-0">
+                          <span className="text-red-500">*</span>基线训练代码：
+                        </label>
+                        <div className="flex-1 flex items-center gap-2">
+                          {trainScript ? (
+                            <div className="flex items-center gap-2 flex-1">
+                              <FileText className="w-4 h-4 text-blue-500 flex-shrink-0" />
+                              <span className="text-sm text-gray-700">{trainScript.name}</span>
+                              <button
+                                onClick={() => setTrainScript(null)}
+                                className="text-gray-400 hover:text-gray-600"
+                              >
+                                <X className="w-4 h-4" />
+                              </button>
+                            </div>
+                          ) : (
+                            <label className="flex items-center gap-2 px-4 h-9 bg-blue-50 text-blue-600 text-sm rounded border border-blue-200 hover:bg-blue-100 cursor-pointer">
+                              <Upload className="w-4 h-4" />
+                              上传 train.py
+                              <input
+                                type="file"
+                                accept=".py"
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0];
+                                  if (file) setTrainScript(file);
+                                }}
+                                className="hidden"
+                              />
+                            </label>
+                          )}
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="flex items-center">
+                          <label className="w-28 text-sm text-gray-700 flex-shrink-0">
+                            训练数据路径：
+                          </label>
+                          <input
+                            type="text"
+                            value={trainDataPath}
+                            onChange={(e) => setTrainDataPath(e.target.value)}
+                            placeholder="/data/train"
+                            className="flex-1 h-9 px-3 border border-gray-200 rounded text-sm focus:outline-none focus:border-blue-400"
+                          />
+                        </div>
+                        <div className="flex items-center">
+                          <label className="w-28 text-sm text-gray-700 flex-shrink-0">
+                            验证数据路径：
+                          </label>
+                          <input
+                            type="text"
+                            value={validationDataPath}
+                            onChange={(e) => setValidationDataPath(e.target.value)}
+                            placeholder="/data/val"
+                            className="flex-1 h-9 px-3 border border-gray-200 rounded text-sm focus:outline-none focus:border-blue-400"
                           />
                         </div>
                       </div>
                     </div>
-                  )}
+                  </div>
+
+                  <div className="rounded border border-gray-200 bg-white p-4">
+                    <h3 className="mb-4 text-sm font-semibold text-gray-800">实验预算</h3>
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="flex items-center">
+                          <label className="w-28 text-sm text-gray-700 flex-shrink-0">
+                            单轮实验时长：
+                          </label>
+                          <div className="flex-1 flex items-center gap-2">
+                            <input
+                              type="number"
+                              min={1}
+                              value={experimentDuration}
+                              onChange={(e) => setExperimentDuration(Number(e.target.value))}
+                              className="w-28 h-9 px-3 border border-gray-200 rounded text-sm focus:outline-none focus:border-blue-400"
+                            />
+                            <span className="text-sm text-gray-500">分钟</span>
+                          </div>
+                        </div>
+                        <div className="flex items-center">
+                          <label className="w-28 text-sm text-gray-700 flex-shrink-0">
+                            最大实验轮数：
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            value={maxExperimentRounds}
+                            onChange={(e) => setMaxExperimentRounds(Number(e.target.value))}
+                            className="flex-1 h-9 px-3 border border-gray-200 rounded text-sm focus:outline-none focus:border-blue-400"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex items-center">
+                        <label className="w-28 text-sm text-gray-700 flex-shrink-0">
+                          输出目录：
+                        </label>
+                        <input
+                          type="text"
+                          value={outputDir}
+                          onChange={(e) => setOutputDir(e.target.value)}
+                          placeholder="/output/autoresearch"
+                          className="flex-1 h-9 px-3 border border-gray-200 rounded text-sm focus:outline-none focus:border-blue-400"
+                        />
+                      </div>
+                    </div>
+                  </div>
                 </div>
-              </>
               )}
             </div>
           </div>
