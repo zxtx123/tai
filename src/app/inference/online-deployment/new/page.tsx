@@ -351,6 +351,28 @@ export default function NewDeploymentPage() {
     );
   };
 
+  // 更新日志收集配置
+  const updateLogCollection = (containerId: number, field: keyof ContainerConfig["logCollection"], value: string | boolean) => {
+    setContainers(
+      containers.map((c) =>
+        c.id === containerId
+          ? { ...c, logCollection: { ...c.logCollection, [field]: value } }
+          : c
+      )
+    );
+  };
+
+  // 取消日志收集配置
+  const cancelLogCollection = (containerId: number) => {
+    setContainers(
+      containers.map((c) =>
+        c.id === containerId
+          ? { ...c, logCollection: { enabled: false, path: "" } }
+          : c
+      )
+    );
+  };
+
   // 添加资源配置
   const addResourceConfig = () => {
     const newId = Math.max(...resourceConfigs.map(c => c.id)) + 1;
@@ -816,17 +838,54 @@ export default function NewDeploymentPage() {
                         onClick={() => updateContainer(container.id, "logExpanded", !container.logExpanded)}
                         className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-gray-100"
                       >
-                        <span className="text-sm text-gray-700">日志收集</span>
-                        {container.logExpanded ? (
-                          <ChevronUp className="w-4 h-4 text-gray-400" />
-                        ) : (
-                          <ChevronDown className="w-4 h-4 text-gray-400" />
-                        )}
+                        <span className="flex items-center gap-2">
+                          <span className="text-sm text-gray-700">日志收集</span>
+                          {container.logCollection.enabled && (
+                            <span className="text-xs text-blue-600 bg-blue-50 border border-blue-100 rounded px-2 py-0.5">已配置</span>
+                          )}
+                        </span>
+                        <span className="flex items-center gap-3">
+                          {container.logCollection.path && (
+                            <span className="max-w-[240px] truncate text-xs text-gray-500">{container.logCollection.path}</span>
+                          )}
+                          {container.logExpanded ? (
+                            <ChevronUp className="w-4 h-4 text-gray-400" />
+                          ) : (
+                            <ChevronDown className="w-4 h-4 text-gray-400" />
+                          )}
+                        </span>
                       </button>
                       {container.logExpanded && (
                         <div className="px-4 pb-3 border-t border-gray-200 bg-white">
-                          <div className="pt-3 text-sm text-gray-500">
-                            日志收集配置项...
+                          <div className="pt-3 space-y-3">
+                            <label className="flex items-center gap-2 text-sm text-gray-700">
+                              <input
+                                type="checkbox"
+                                checked={container.logCollection.enabled}
+                                onChange={(e) => updateLogCollection(container.id, "enabled", e.target.checked)}
+                                className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                              />
+                              启用日志收集
+                            </label>
+                            <div className="flex items-center gap-2">
+                              <label className="text-sm text-gray-600 w-20 flex-shrink-0">日志路径</label>
+                              <input
+                                type="text"
+                                value={container.logCollection.path}
+                                onChange={(e) => updateLogCollection(container.id, "path", e.target.value)}
+                                placeholder="请输入日志路径, 如 /data/logs/app.log"
+                                className="h-8 px-3 text-sm border border-gray-200 rounded focus:outline-none focus:border-blue-400 flex-1"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => cancelLogCollection(container.id)}
+                                disabled={!container.logCollection.enabled && !container.logCollection.path}
+                                className="h-8 px-3 text-sm border border-gray-200 rounded text-gray-600 hover:text-red-600 hover:border-red-200 disabled:text-gray-300 disabled:hover:text-gray-300 disabled:hover:border-gray-200 disabled:cursor-not-allowed"
+                              >
+                                取消配置
+                              </button>
+                            </div>
+                            <p className="text-xs text-gray-500">取消配置会关闭日志收集并清空已填写的日志路径。</p>
                           </div>
                         </div>
                       )}

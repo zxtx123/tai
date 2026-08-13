@@ -12,7 +12,6 @@ import {
   Info,
   ArrowLeft,
   Check,
-  Upload,
   Key,
 } from "lucide-react";
 import Link from "next/link";
@@ -112,12 +111,11 @@ data:
   const [autoApiKey, setAutoApiKey] = useState("");
   const [researchGoal, setResearchGoal] = useState("");
   const [evaluationMetric, setEvaluationMetric] = useState("val_bpb");
-  const [trainDataPath, setTrainDataPath] = useState("/data/train");
-  const [validationDataPath, setValidationDataPath] = useState("/data/val");
   const [experimentDuration, setExperimentDuration] = useState(5);
   const [maxExperimentRounds, setMaxExperimentRounds] = useState(100);
   const [outputDir, setOutputDir] = useState("/output/autoresearch");
-  const [trainScript, setTrainScript] = useState<File | null>(null);
+  const [autoRepoUrl, setAutoRepoUrl] = useState("");
+  const [autoBranch, setAutoBranch] = useState("main");
   const [priority, setPriority] = useState("P3");
   const [resourceType, setResourceType] = useState("AI算力池");
   const [gpuType, setGpuType] = useState("gpu");
@@ -300,46 +298,6 @@ data:
               <span className="text-sm font-normal text-gray-400 ml-2">在此您可提交Hbox2.0训练任务，详细说明请查看<a href="#" className="text-blue-600 hover:underline">配置说明</a>。</span>
             </h2>
             <div className="ml-3 space-y-4">
-              {/* 训练方式 */}
-              <div>
-                <div className="flex items-center">
-                  <label className="w-24 text-sm text-gray-700 flex-shrink-0">
-                    <span className="text-red-500">*</span>训练方式：
-                  </label>
-                  <div className="flex items-center gap-6">
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <input
-                        type="radio"
-                        name="trainingMode"
-                        value="regular"
-                        checked={trainingMode === "regular"}
-                        onChange={() => changeTrainingMode("regular")}
-                        className="w-4 h-4 text-blue-600"
-                      />
-                      <span className="text-sm text-gray-700">常规训练</span>
-                    </label>
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <input
-                        type="radio"
-                        name="trainingMode"
-                        value="autoresearch"
-                        checked={trainingMode === "autoresearch"}
-                        onChange={() => changeTrainingMode("autoresearch")}
-                        className="w-4 h-4 text-blue-600"
-                      />
-                      <span className="text-sm text-gray-700">自动训练（AutoResearch）</span>
-                    </label>
-                  </div>
-                </div>
-                {trainingMode === "autoresearch" && (
-                  <div className="ml-24 mt-1">
-                    <span className="text-xs text-blue-500 bg-blue-50 px-2 py-0.5 rounded">
-                      AutoResearch 使用智能体自动修改训练代码、运行实验并根据指标选择更优方案
-                    </span>
-                  </div>
-                )}
-              </div>
-
               {/* 作业名称 */}
               <div className="flex items-center">
                 <label className="w-24 text-sm text-gray-700 flex-shrink-0">
@@ -352,6 +310,31 @@ data:
                   placeholder="请输入训练名"
                   className="flex-1 h-9 px-3 border border-gray-200 rounded text-sm focus:outline-none focus:border-blue-400"
                 />
+              </div>
+
+              {/* 自动训练开关 */}
+              <div className="flex items-center">
+                <label className="w-24 text-sm text-gray-700 flex-shrink-0">开启自动训练：</label>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={trainingMode === "autoresearch"}
+                    onClick={() => changeTrainingMode(trainingMode === "autoresearch" ? "regular" : "autoresearch")}
+                    className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors ${
+                      trainingMode === "autoresearch" ? "bg-blue-600" : "bg-gray-300"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                        trainingMode === "autoresearch" ? "translate-x-5" : "translate-x-0.5"
+                      }`}
+                    />
+                  </button>
+                  <span className="text-xs text-blue-500 bg-blue-50 px-2 py-0.5 rounded">
+                    AutoResearch 使用智能体自动修改训练代码、运行实验并根据指标选择更优方案
+                  </span>
+                </div>
               </div>
 
               {/* 备注 */}
@@ -696,19 +679,19 @@ data:
               {trainingMode === "autoresearch" && (
                 <div className="space-y-5">
                   <div className="rounded border border-gray-200 bg-white p-4">
-                    <h3 className="mb-4 text-sm font-semibold text-gray-800">Agent配置</h3>
+                    <h3 className="mb-4 text-sm font-semibold text-gray-800">模型配置</h3>
                     <div className="space-y-4">
                       <div>
                         <div className="flex items-center">
                           <label className="w-28 text-sm text-gray-700 flex-shrink-0">
-                            <span className="text-red-500">*</span>Agent模型：
+                            <span className="text-red-500">*</span>选择模型：
                           </label>
                           <select
                             value={autoModel}
                             onChange={(e) => setAutoModel(e.target.value)}
                             className="flex-1 h-9 px-3 border border-gray-200 rounded text-sm text-gray-500 focus:outline-none focus:border-blue-400"
                           >
-                            <option value="">请选择Agent模型</option>
+                            <option value="">请选择模型</option>
                             <option value="qwen3">qwen3</option>
                             <option value="qwen3.5">qwen3.5</option>
                             <option value="ds_v4">ds_v4</option>
@@ -739,7 +722,7 @@ data:
                         </div>
                         <div className="ml-28 mt-1">
                           <span className="text-xs text-blue-500 bg-blue-50 px-2 py-0.5 rounded">
-                            用于调用Agent模型，请从API市场获取
+                            用于调用所选模型，请从API市场获取
                           </span>
                         </div>
                       </div>
@@ -779,66 +762,31 @@ data:
                   </div>
 
                   <div className="rounded border border-gray-200 bg-white p-4">
-                    <h3 className="mb-4 text-sm font-semibold text-gray-800">代码与数据</h3>
+                    <h3 className="mb-4 text-sm font-semibold text-gray-800">代码来源</h3>
                     <div className="space-y-4">
                       <div className="flex items-center">
                         <label className="w-28 text-sm text-gray-700 flex-shrink-0">
-                          <span className="text-red-500">*</span>基线训练代码：
+                          <span className="text-red-500">*</span>仓库地址：
                         </label>
-                        <div className="flex-1 flex items-center gap-2">
-                          {trainScript ? (
-                            <div className="flex items-center gap-2 flex-1">
-                              <FileText className="w-4 h-4 text-blue-500 flex-shrink-0" />
-                              <span className="text-sm text-gray-700">{trainScript.name}</span>
-                              <button
-                                onClick={() => setTrainScript(null)}
-                                className="text-gray-400 hover:text-gray-600"
-                              >
-                                <X className="w-4 h-4" />
-                              </button>
-                            </div>
-                          ) : (
-                            <label className="flex items-center gap-2 px-4 h-9 bg-blue-50 text-blue-600 text-sm rounded border border-blue-200 hover:bg-blue-100 cursor-pointer">
-                              <Upload className="w-4 h-4" />
-                              上传 train.py
-                              <input
-                                type="file"
-                                accept=".py"
-                                onChange={(e) => {
-                                  const file = e.target.files?.[0];
-                                  if (file) setTrainScript(file);
-                                }}
-                                className="hidden"
-                              />
-                            </label>
-                          )}
-                        </div>
+                        <input
+                          type="text"
+                          value={autoRepoUrl}
+                          onChange={(e) => setAutoRepoUrl(e.target.value)}
+                          placeholder="请输入Git仓库地址"
+                          className="flex-1 h-9 px-3 border border-gray-200 rounded text-sm focus:outline-none focus:border-blue-400"
+                        />
                       </div>
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="flex items-center">
-                          <label className="w-28 text-sm text-gray-700 flex-shrink-0">
-                            训练数据路径：
-                          </label>
-                          <input
-                            type="text"
-                            value={trainDataPath}
-                            onChange={(e) => setTrainDataPath(e.target.value)}
-                            placeholder="/data/train"
-                            className="flex-1 h-9 px-3 border border-gray-200 rounded text-sm focus:outline-none focus:border-blue-400"
-                          />
-                        </div>
-                        <div className="flex items-center">
-                          <label className="w-28 text-sm text-gray-700 flex-shrink-0">
-                            验证数据路径：
-                          </label>
-                          <input
-                            type="text"
-                            value={validationDataPath}
-                            onChange={(e) => setValidationDataPath(e.target.value)}
-                            placeholder="/data/val"
-                            className="flex-1 h-9 px-3 border border-gray-200 rounded text-sm focus:outline-none focus:border-blue-400"
-                          />
-                        </div>
+                      <div className="flex items-center">
+                        <label className="w-28 text-sm text-gray-700 flex-shrink-0">
+                          分支：
+                        </label>
+                        <input
+                          type="text"
+                          value={autoBranch}
+                          onChange={(e) => setAutoBranch(e.target.value)}
+                          placeholder="main"
+                          className="flex-1 h-9 px-3 border border-gray-200 rounded text-sm focus:outline-none focus:border-blue-400"
+                        />
                       </div>
                     </div>
                   </div>
